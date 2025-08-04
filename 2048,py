@@ -1,0 +1,152 @@
+import tkinter as tk
+import random
+
+# Constants
+GRID_SIZE = 4
+CELL_SIZE = 100
+MARGIN = 10
+BACKGROUND_COLOR = "#bbada0"
+TILE_COLORS = {
+    2: "#eee4da",
+    4: "#ede0c8",
+    8: "#f2b179",
+    16: "#f59563",
+    32: "#f67c5f",
+    64: "#f65e3b",
+    128: "#edcf72",
+    256: "#edcc61",
+    512: "#edc850",
+    1024: "#edc53f",
+    2048: "#edc22e"
+}
+FONT_COLOR = "#776e65"
+
+class Game2048(tk.Tk):
+    def __init__(self):
+        super().__init__()
+        self.title("2048")
+        self.geometry(f"{GRID_SIZE * (CELL_SIZE + MARGIN) + MARGIN}x{GRID_SIZE * (CELL_SIZE + MARGIN) + MARGIN}")
+        self.configure(bg=BACKGROUND_COLOR)
+        
+        self.grid = [[0] * GRID_SIZE for _ in range(GRID_SIZE)]
+        self.score = 0
+        self.game_over = False
+        self.create_widgets()
+        self.add_new_tile()
+        self.bind_keys()
+
+    def create_widgets(self):
+        """Create the game board and score label."""
+        self.tiles = [[tk.Label(self, width=4, height=2, font=("Helvetica", 32), relief="solid",
+                               anchor="center", bg=BACKGROUND_COLOR, fg=FONT_COLOR)
+                       for _ in range(GRID_SIZE)] for _ in range(GRID_SIZE)]
+        
+        for i in range(GRID_SIZE):
+            for j in range(GRID_SIZE):
+                self.tiles[i][j].grid(row=i, column=j, padx=MARGIN, pady=MARGIN)
+
+        self.score_label = tk.Label(self, text=f"Score: {self.score}", font=("Helvetica", 20))
+        self.score_label.grid(row=GRID_SIZE, column=0, columnspan=GRID_SIZE, pady=MARGIN)
+    
+    def bind_keys(self):
+        """Bind arrow keys to movement functions."""
+        self.bind("<Left>", lambda event: self.move_left())
+        self.bind("<Right>", lambda event: self.move_right())
+        self.bind("<Up>", lambda event: self.move_up())
+        self.bind("<Down>", lambda event: self.move_down())
+
+    def add_new_tile(self):
+        """Add a new tile to a random empty spot on the grid."""
+        empty_cells = [(i, j) for i in range(GRID_SIZE) for j in range(GRID_SIZE) if self.grid[i][j] == 0]
+        if empty_cells:
+            i, j = random.choice(empty_cells)
+            self.grid[i][j] = random.choice([2, 4])
+
+    def update_display(self):
+        """Update the display with the current grid and score."""
+        for i in range(GRID_SIZE):
+            for j in range(GRID_SIZE):
+                value = self.grid[i][j]
+                if value != 0:
+                    self.tiles[i][j].config(text=str(value), bg=TILE_COLORS.get(value, "#cdc1b4"), fg=FONT_COLOR)
+                else:
+                    self.tiles[i][j].config(text="", bg=BACKGROUND_COLOR)
+        self.score_label.config(text=f"Score: {self.score}")
+
+    def compress(self, row):
+        """Compress a row (move all tiles to the left)."""
+        new_row = [x for x in row if x != 0]
+        return new_row + [0] * (GRID_SIZE - len(new_row))
+
+    def merge(self, row):
+        """Merge tiles in the row if possible (combine tiles of the same value)."""
+        for i in range(GRID_SIZE - 1):
+            if row[i] == row[i + 1] and row[i] != 0:
+                row[i] *= 2
+                self.score += row[i]
+                row[i + 1] = 0
+        return row
+
+    def slide_left(self, row):
+        """Compress and merge the row."""
+        row = self.compress(row)
+        row = self.merge(row)
+        return self.compress(row)
+
+    def move_left(self):
+        """Move all rows to the left."""
+        if self.game_over:
+            return
+        new_grid = [self.slide_left(row) for row in self.grid]
+        if new_grid != self.grid:
+            self.grid = new_grid
+            self.add_new_tile()
+            self.update_display()
+            if self.check_game_over():
+                self.game_over = True
+                self.display_game_over()
+
+    def move_right(self):
+        """Move all rows to the right."""
+        if self.game_over:
+            return
+        self.grid = [row[::-1] for row in self.grid]
+        self.move_left()
+        self.grid = [row[::-1] for row in self.grid]
+
+    def move_up(self):
+        """Move all columns up."""
+        if self.game_over:
+            return
+        self.grid = list(zip(*self.grid))  # Transpose
+        self.move_left()
+        self.grid = [list(x) for x in zip(*self.grid)]  # Transpose back
+
+    def move_down(self):
+        """Move all columns down."""
+        if self.game_over:
+            return
+        self.grid = list(zip(*self.grid))  # Transpose
+        self.move_right()
+        self.grid = [list(x) for x in zip(*self.grid)]  # Transpose back
+
+    def check_game_over(self):
+        """Check if the game is over (no moves left)."""
+        for i in range(GRID_SIZE):
+            for j in range(GRID_SIZE):
+                if self.grid[i][j] == 0:
+                    return False
+                if j + 1 < GRID_SIZE and self.grid[i][j] == self.grid[i][j + 1]:
+                    return False
+                if i + 1 < GRID_SIZE and self.grid[i][j] == self.grid[i + 1][j]:
+                    return False
+        return True
+
+    def display_game_over(self):
+        """Display a game over message."""
+        game_over_label = tk.Label(self, text="Game Over", font=("Helvetica", 40), bg="red", fg="white")
+        game_over_label.grid(row=GRID_SIZE + 1, column=0, columnspan=GRID_SIZE)
+
+if __name__ == "__main__":
+    game = Game2048()
+    game.mainloop()
